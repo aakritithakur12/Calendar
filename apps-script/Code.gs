@@ -20,6 +20,7 @@ function setup() {
   let set = ss.getSheetByName('Settings') || ss.insertSheet('Settings');
   set.getRange('A1:A3').setValues([['Hall pass for today (tick to excuse him)'], ['Hall pass date (filled in for you)'], ['Same-day attempts blocked']]);
   set.getRange('B1').insertCheckboxes();
+  if (today_() === '2026-11-28') { set.getRange('B1').setValue(true); set.getRange('B2').setValue(today_()); } // excused on launch day
   if (set.getRange('B3').getValue() === '') set.getRange('B3').setValue(0);
   set.getRange('B2').setNumberFormat('@');
   set.autoResizeColumn(1);

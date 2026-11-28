@@ -194,6 +194,7 @@ const daysAhead=k=>{const [y,m,d]=k.split("-").map(Number);return Math.round((ne
 const level=n=>LEVELS.find(l=>n<=l[0])||LEVELS.at(-1);
 
 let st={plan:"",day:"",slot:"",sweet:new Set()};
+const FREE_PASS="2026-11-28"; // day he gets excused no matter what the sheet says
 let hallPass=false,live=false,taken=new Set(),nopeI=0;
 
 $("todayLbl").textContent=today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
@@ -280,10 +281,11 @@ async function refresh(){
   if(!API){$("status").textContent="The Bureau isn't connected to its filing cabinet yet.";renderMine({});return}
   try{const ids=loadMine().map(r=>r.id).join(",");
     const r=await fetch(API+"?today="+key(today)+"&ids="+encodeURIComponent(ids));const d=await r.json();
-    taken=new Set(Array.isArray(d.taken)?d.taken.map(String):[]);hallPass=d.hallPass===true;live=true;
+    taken=new Set(Array.isArray(d.taken)?d.taken.map(String):[]);hallPass=d.hallPass===true||key(today)===FREE_PASS;live=true;
     $("status").textContent="Connected. The Bureau is accepting requests.";
     renderPass();renderSlots();renderMine(d.statuses||{});
   }catch(_){$("status").textContent="The Bureau is slow to answer. Try again in a moment.";renderMine({})}}
+hallPass=key(today)===FREE_PASS;renderPass();
 refresh();setInterval(()=>{if(!document.hidden)refresh()},60000);
 }
 </script>
