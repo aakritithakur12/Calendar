@@ -65,6 +65,23 @@ function doGet(e) {
   return json_({ taken, statuses, hallPass: passOn && passDate === (p.today || today_()) });
 }
 
+// Emails you (the sheet's owner) about each new request.
+function notify_(b) {
+  try {
+    const when = Utilities.formatDate(new Date(b.day + 'T' + b.slot + ':00'), Session.getScriptTimeZone(), 'EEE, MMM d \'at\' h:mm a');
+    const lines = [
+      String(b.who) + ' wants: ' + String(b.plan),
+      'When: ' + when + ' (' + Number(b.notice) + ' days notice, ' + String(b.level) + ')',
+      b.sweet ? 'Sweeteners: ' + String(b.sweet) : '',
+      b.rush ? 'Rush excuse: ' + String(b.rush) : '',
+      b.msg ? 'Message: ' + String(b.msg) : ''
+    ].filter(Boolean);
+    lines.push('', 'Approve or decline it here: ' + SpreadsheetApp.getActive().getUrl());
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
+      'New booking request: ' + String(b.plan).slice(0, 40) + ' on ' + when, lines.join('\n'));
+  } catch (err) { console.log('Email failed: ' + err); }
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -84,6 +101,7 @@ function doPost(e) {
       sh.appendRow([new Date(), clip(b.id, 20), clip(b.who, 40), clip(b.plan, 60), "'" + b.day, "'" + b.slot,
         Number(b.notice) || 0, clip(b.level, 40), clip(b.sweet, 200), clip(b.rush, 120), clip(b.msg, 300),
         set.getRange('B3').getValue(), 'Pending']);
+      notify_(b);
       return json_({ ok: true });
     }
     return json_({ ok: false, error: 'unknown' });
