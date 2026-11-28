@@ -108,7 +108,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
   <div class="ticket" id="ticket">
     <div class="stub">
       <div><small>Now serving</small><div class="num" id="num">#000</div></div>
-      <div style="text-align:right"><small>Today is</small><strong id="todayLbl"></strong><small>(not available, obviously)</small></div>
+      <div style="text-align:right"><small>Today is</small><strong id="todayLbl"></strong><small id="todayNote">(not available, obviously)</small></div>
     </div>
 
     <form id="form" novalidate>
@@ -276,6 +276,7 @@ function renderPass(){
   const t=$("days").firstElementChild;t.classList.toggle("pass",hallPass);
   t.setAttribute("aria-label",hallPass?"Today (hall pass)":"Today (not allowed)");
   $("passBar").classList.toggle("on",hallPass);
+  $("todayNote").textContent=hallPass?"(open today. You've been pardoned. Once.)":"(not available, obviously)";
   if(!hallPass&&st.day===key(today)){st.day="";st.slot="";t.setAttribute("aria-pressed","false");$("slots").innerHTML="";$("rush").classList.remove("on")}}
 async function refresh(){
   if(!API){$("status").textContent="The Bureau isn't connected to its filing cabinet yet.";renderMine({});return}
