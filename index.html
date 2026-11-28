@@ -11,7 +11,7 @@
    IDEA: a take-a-number booking counter that issues paper tickets and rubber stamps.
    PICTURE: the booking flow itself, a ticket stub with a date strip, stamps and a notice meter.
    COLOUR and TYPE: tomato red field, ink black, cobalt accent on white; Archivo Black + DM Sans.
-   LAYOUT: red header band, one calm column of numbered steps, ticket result, owner ledger below. */
+   LAYOUT: red header band, one calm column of numbered steps, ticket result, his past requests below. */
 :root{color-scheme:light dark;
   --bg:light-dark(#fffaf3,#141210);--ink:light-dark(#18140f,#f6efe4);--mut:light-dark(#6f665a,#a99f92);
   --red:#ff4f2e;--redk:light-dark(#d93a1c,#ff6a4d);--blue:light-dark(#2346ff,#7d8fff);
@@ -173,16 +173,11 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
     <div id="mine"></div>
   </section>
 
-  <section class="sec hide" id="ledgerSec">
-    <h2>The Ledger <span class="note" style="font-family:'DM Sans'">(only you see this)</span></h2>
-    <div class="stats" id="stats"></div>
-    <div class="acts" style="margin:0 0 14px"><button type="button" id="passBtn">Give him a hall pass for today</button></div>
-    <div id="ledger"></div>
-  </section>
 </main>
 
 <script>
 {
+const API="";  // Google Apps Script web app URL goes here
 const PLANS=["Coffee","Dinner","Drinks","Movie","Walk","Adventure","Something else"];
 const SWEET=["I'm paying","I'll drive","Snacks provided","I'll pick the place","I'll be on time (for real)","Nothing, I'm just charming"];
 const SLOTS=[["10:00","Brunch o'clock"],["13:00","Lunchtime"],["16:00","Afternoon"],["19:00","Dinner time"],["21:00","Night owl"]];
@@ -199,7 +194,7 @@ const daysAhead=k=>{const [y,m,d]=k.split("-").map(Number);return Math.round((ne
 const level=n=>LEVELS.find(l=>n<=l[0])||LEVELS.at(-1);
 
 let st={plan:"",day:"",slot:"",sweet:new Set()};
-let hallPass=false,db=null,me=null,owner=false,reqs=[],decs={},attempts=0,nopeI=0;
+let hallPass=false,live=false,taken=new Set(),nopeI=0;
 
 $("todayLbl").textContent=today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
 $("num").textContent="#"+pad(Math.floor(Math.random()*900)+100);
@@ -218,7 +213,7 @@ $("days").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)re
   if(b.classList.contains("today")&&!hallPass){
     $("quip").textContent=NOPES[nopeI++%NOPES.length];
     b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake");
-    if(db&&!owner)db.collection("attempts").add({at:new Date().toISOString(),by:me||""}).catch(()=>{});
+    post({type:"attempt"});
     return}
   st.day=b.dataset.k;st.slot="";$("quip").textContent="";
   for(const c of $("days").children)c.setAttribute("aria-pressed",c===b);
@@ -230,10 +225,9 @@ function renderMeter(){
   $("vDays").textContent=n+" day"+(n===1?"":"s")+" notice";
   $("rush").classList.toggle("on",n===1)}
 
-const taken=()=>{const s=new Set();for(const r of reqs){if((decs[r.id]||"pending")!=="declined")s.add(r.day+"|"+r.slot)}return s};
 function renderSlots(){
   if(!st.day){$("slots").innerHTML="";return}
-  const t=taken();$("slotNote").textContent="Struck-through slots are already spoken for.";
+  const t=taken;$("slotNote").textContent="Struck-through slots are already spoken for.";
   $("slots").innerHTML=SLOTS.map(([v,lbl])=>{const off=t.has(st.day+"|"+v);
     return `<button type="button" class="slot" data-v="${v}" aria-pressed="${st.slot===v}" ${off?"disabled":""}>${fmtTime(v)}<small>${off?"Taken":lbl}</small></button>`}).join("")}
 $("slots").addEventListener("click",e=>{const b=e.target.closest(".slot");if(!b||b.disabled)return;st.slot=b.dataset.v;renderSlots()});
@@ -247,16 +241,18 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();
   if(!st.slot)return err("Pick a time slot. That's literally the whole point.");
   const n=daysAhead(st.day);
   if(n===1&&(!$("rushAck").checked||!$("rushWhy").value.trim()))return err("Rush requests need the checkbox AND a reason. Rules are rules.");
-  if(!db)return err("The Bureau's filing cabinet isn't reachable. Make sure you're signed in, then try again.");
-  if(taken().has(st.day+"|"+st.slot))return err("Someone grabbed that slot. Pick another.");
+  if(!live)return err("The Bureau's filing cabinet isn't connected yet. Try again in a bit.");
+  if(taken.has(st.day+"|"+st.slot))return err("Someone grabbed that slot. Pick another.");
   err("");$("go").disabled=true;$("go").textContent="Filing...";
-  const doc={who,plan,day:st.day,slot:st.slot,notice:n,sweet:[...st.sweet],msg:$("msg").value.trim(),rush:n===1?$("rushWhy").value.trim():"",by:me||"",at:new Date().toISOString()};
-  try{await db.collection("requests").add(doc);
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const doc={type:"request",id,who,plan,day:st.day,slot:st.slot,notice:n,level:level(n)[1],sweet:[...st.sweet].join(", "),msg:$("msg").value.trim(),rush:n===1?$("rushWhy").value.trim():""};
+  try{const res=await post(doc);if(!res||!res.ok)throw new Error(res&&res.error||"x");
+    saveMine({id,plan,day:st.day,slot:st.slot,notice:n});taken.add(st.day+"|"+st.slot);refresh();
     $("form").classList.add("hide");$("done").classList.add("on");
     $("doneTitle").textContent=level(n)[1]+"!";
     $("doneText").textContent=`${plan} on ${fmtDay(st.day)} at ${fmtTime(st.slot)}, booked with ${n} day${n===1?"":"s"} notice.`;
     try{localStorage.setItem("anb-who",who)}catch(_){}
-  }catch(x){err(x&&x.code==="invalid_argument"?"Your pass doesn't let you file requests yet. Ask for Contributor or Editor access to this page.":"The filing cabinet jammed. Try again in a moment.")}
+  }catch(x){err(x&&x.message==="taken"?"Someone grabbed that slot. Pick another.":"The filing cabinet jammed. Try again in a moment.")}
   $("go").disabled=false;$("go").textContent="Submit request"});
 $("again").addEventListener("click",()=>{st={plan:"",day:"",slot:"",sweet:new Set()};
   $("form").reset();try{$("who").value=localStorage.getItem("anb-who")||""}catch(_){}
@@ -266,52 +262,29 @@ $("again").addEventListener("click",()=>{st={plan:"",day:"",slot:"",sweet:new Se
   $("done").classList.remove("on");$("form").classList.remove("hide");window.scrollTo({top:0,behavior:"smooth"})});
 try{$("who").value=localStorage.getItem("anb-who")||""}catch(_){}
 
+const loadMine=()=>{try{return JSON.parse(localStorage.getItem("anb-mine")||"[]")}catch(_){return[]}};
+const saveMine=r=>{try{localStorage.setItem("anb-mine",JSON.stringify([...loadMine(),r].slice(-20)))}catch(_){}};
+async function post(body){if(!API)return null;
+  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});return r.json()}
 const pillFor=s=>s==="approved"?'<span class="pill ok">Approved ✓</span>':s==="declined"?'<span class="pill no">Declined</span>':'<span class="pill">Awaiting stamp</span>';
-const upcoming=()=>[...reqs].sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot));
-function card(r,acts){const s=decs[r.id]||"pending";
-  return `<div class="req"><div class="row"><span class="when">${esc(fmtDay(r.day))} · ${esc(fmtTime(r.slot))}</span>${pillFor(s)}</div>
-  <p><strong>${esc(r.plan)}</strong> with ${esc(r.who)} <span class="meta">· ${esc(r.notice)} day${r.notice==1?"":"s"} notice (${esc(level(Number(r.notice))[1])})</span></p>
-  ${r.sweet&&r.sweet.length?`<p class="meta">Sweeteners: ${r.sweet.map(esc).join(", ")}</p>`:""}
-  ${r.rush?`<p class="meta">Rush excuse: “${esc(r.rush)}”</p>`:""}
-  ${r.msg?`<p>${esc(r.msg)}</p>`:""}
-  ${acts?`<div class="acts"><button data-id="${esc(r.id)}" data-s="approved">Approve</button><button data-id="${esc(r.id)}" data-s="declined">Decline</button><button data-id="${esc(r.id)}" data-s="pending">Reset</button></div>`:""}</div>`}
+function renderMine(statuses){
+  const mine=loadMine().filter(r=>daysAhead(r.day)>=0).sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot));
+  $("mineSec").classList.toggle("hide",!mine.length);
+  $("mine").innerHTML=mine.map(r=>`<div class="req"><div class="row"><span class="when">${esc(fmtDay(r.day))} · ${esc(fmtTime(r.slot))}</span>${pillFor(String(statuses[r.id]||"").toLowerCase())}</div><p><strong>${esc(r.plan)}</strong> <span class="meta">· ${esc(r.notice)} day${r.notice==1?"":"s"} notice</span></p></div>`).join("")}
 function renderPass(){
   const t=$("days").firstElementChild;t.classList.toggle("pass",hallPass);
   t.setAttribute("aria-label",hallPass?"Today (hall pass)":"Today (not allowed)");
   $("passBar").classList.toggle("on",hallPass);
-  $("passBtn").textContent=hallPass?"Revoke today's hall pass":"Give him a hall pass for today";
   if(!hallPass&&st.day===key(today)){st.day="";st.slot="";t.setAttribute("aria-pressed","false");$("slots").innerHTML="";$("rush").classList.remove("on")}}
-$("passBtn").addEventListener("click",async e=>{if(!db)return;const b=e.currentTarget;b.disabled=true;
-  try{await db.collection("config").doc("hallpass").set({date:hallPass?"":key(today)})}catch(_){b.textContent="Couldn't save"}b.disabled=false});
-function renderLists(){
-  renderSlots();
-  if(owner){
-    $("ledgerSec").classList.remove("hide");
-    const avg=reqs.length?(reqs.reduce((a,r)=>a+Number(r.notice||0),0)/reqs.length).toFixed(1):"–";
-    const pend=reqs.filter(r=>!decs[r.id]||decs[r.id]==="pending").length;
-    $("stats").innerHTML=[["Requests",reqs.length],["Awaiting you",pend],["Avg. notice (days)",avg],["Same-day attempts blocked",attempts]].map(([l,v])=>`<div class="stat"><b>${esc(v)}</b>${esc(l)}</div>`).join("");
-    $("ledger").innerHTML=reqs.length?upcoming().map(r=>card(r,true)).join(""):'<p class="note">No requests yet. Send the link and wait for the paperwork.</p>';
-  }else{
-    const mine=upcoming().filter(r=>me&&r.by===me);
-    $("mineSec").classList.toggle("hide",!mine.length);
-    $("mine").innerHTML=mine.map(r=>card(r,false)).join("")}}
-$("ledger").addEventListener("click",async e=>{const b=e.target.closest("button[data-id]");if(!b||!db)return;
-  b.disabled=true;try{await db.collection("decisions").doc(b.dataset.id).set({status:b.dataset.s,at:new Date().toISOString()})}catch(_){b.textContent="Couldn't save"}b.disabled=false});
-
-(async()=>{
-  const timer=setTimeout(()=>{$("status").textContent="The Bureau is slow to answer. Your request may not save until it connects."},10000);
-  try{
-    const [d,u]=await Promise.all([window.claude?.use("db"),window.claude?.use("user")]);
-    db=d||null;owner=(await u?.isOwner?.())??false;me=(await u?.id?.())||null;
-    if(!db){clearTimeout(timer);$("status").textContent="Sign in to claude.ai to file a request.";return}
-    const ok=()=>{clearTimeout(timer);$("status").textContent=owner?"You're the Bureau chief. Your ledger is below.":"Connected. The Bureau is accepting requests."};
-    const fail=()=>{clearTimeout(timer);$("status").textContent="Lost connection to the Bureau. Reload to try again."};
-    db.collection("requests").onSnapshot(s=>{if(!s.metadata.fromCache)ok();reqs=s.docs.map(x=>({id:x.id,...x.data()}));renderLists()},fail);
-    db.collection("decisions").onSnapshot(s=>{decs={};for(const x of s.docs)decs[x.id]=x.data().status;renderLists()},fail);
-    db.collection("config").doc("hallpass").onSnapshot(s=>{hallPass=!!(s.exists&&s.data().date===key(today));renderPass()},()=>{});
-    if(owner)db.collection("attempts").onSnapshot(s=>{attempts=s.size;renderLists()},fail);
-  }catch(_){clearTimeout(timer);$("status").textContent="The Bureau couldn't connect right now."}
-})();
+async function refresh(){
+  if(!API){$("status").textContent="The Bureau isn't connected to its filing cabinet yet.";renderMine({});return}
+  try{const ids=loadMine().map(r=>r.id).join(",");
+    const r=await fetch(API+"?today="+key(today)+"&ids="+encodeURIComponent(ids));const d=await r.json();
+    taken=new Set(Array.isArray(d.taken)?d.taken.map(String):[]);hallPass=d.hallPass===true;live=true;
+    $("status").textContent="Connected. The Bureau is accepting requests.";
+    renderPass();renderSlots();renderMine(d.statuses||{});
+  }catch(_){$("status").textContent="The Bureau is slow to answer. Try again in a moment.";renderMine({})}}
+refresh();setInterval(()=>{if(!document.hidden)refresh()},60000);
 }
 </script>
 </body>
