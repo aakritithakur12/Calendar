@@ -230,7 +230,8 @@ function renderMeter(){
 function renderSlots(){
   if(!st.day){$("slots").innerHTML="";return}
   const t=taken;$("slotNote").textContent="Struck-through slots are already spoken for.";
-  $("slots").innerHTML=SLOTS.map(([v,lbl])=>{const off=t.has(st.day+"|"+v);
+  const [y,m,dd]=st.day.split("-").map(Number),wkend=[0,6].includes(new Date(y,m-1,dd).getDay());
+  $("slots").innerHTML=SLOTS.map(([v,lbl])=>{const off=t.has(st.day+"|"+v);if(v==="18:00"&&wkend)lbl="Early evening";
     return `<button type="button" class="slot" data-v="${v}" aria-pressed="${st.slot===v}" ${off?"disabled":""}>${fmtTime(v)}<small>${off?"Taken":lbl}</small></button>`}).join("")}
 $("slots").addEventListener("click",e=>{const b=e.target.closest(".slot");if(!b||b.disabled)return;st.slot=b.dataset.v;renderSlots()});
 
