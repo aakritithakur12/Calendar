@@ -46,6 +46,12 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .day b{display:block;font:28px/1.1 "Archivo Black"}
 .day[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .day.today{border-style:dashed;color:var(--mut)}
+.day.today.pass{border-style:solid;color:var(--ink)}
+.day.today.pass::after{content:"EXCUSED";color:var(--ok);border-color:var(--ok)}
+.day.today[aria-pressed=true]{color:#fff}
+.pass-bar{display:none;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:light-dark(#e8f7ee,#13281b);border:1.5px solid var(--ok);font-weight:600}
+.pass-bar.on{display:block}
+.tag{display:inline-block;margin-top:14px;background:#fff;color:var(--red);font:15px "Archivo Black";padding:6px 12px;border-radius:8px;transform:rotate(-2deg)}
 .day.today::after{content:"NOPE";position:absolute;inset:auto 2px 30px;transform:rotate(-14deg);color:var(--redk);border:2px solid var(--redk);border-radius:6px;font:12px "Archivo Black";padding:1px 0;background:var(--card)}
 .shake{animation:shake .45s}
 @keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
@@ -95,6 +101,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 <header class="top">
   <h1>The Advance Notice Bureau</h1>
   <p>Welcome! You're trying to hang out with me, which is lovely. But this office does not process same-day requests. Take a ticket, pick a real slot, and wait for my stamp.</p>
+  <div class="tag">Type A's like time to plan.</div>
 </header>
 
 <main class="wrap">
@@ -117,6 +124,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 
       <div class="step">
         <h2><span>2</span> Pick a day</h2>
+        <p class="pass-bar" id="passBar">Hall pass issued: today is open, just this once. Don't get used to it.</p>
         <div class="days" id="days" role="group" aria-label="Choose a day"></div>
         <p class="quip" id="quip" aria-live="polite"></p>
         <div class="meter">
@@ -168,6 +176,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
   <section class="sec hide" id="ledgerSec">
     <h2>The Ledger <span class="note" style="font-family:'DM Sans'">(only you see this)</span></h2>
     <div class="stats" id="stats"></div>
+    <div class="acts" style="margin:0 0 14px"><button type="button" id="passBtn">Give him a hall pass for today</button></div>
     <div id="ledger"></div>
   </section>
 </main>
@@ -178,7 +187,7 @@ const PLANS=["Coffee","Dinner","Drinks","Movie","Walk","Adventure","Something el
 const SWEET=["I'm paying","I'll drive","Snacks provided","I'll pick the place","I'll be on time (for real)","Nothing, I'm just charming"];
 const SLOTS=[["10:00","Brunch o'clock"],["13:00","Lunchtime"],["16:00","Afternoon"],["19:00","Dinner time"],["21:00","Night owl"]];
 const NOPES=["Same-day? In this economy?","Denied. Try planning ahead, it's free.","The Bureau is closed to spontaneity.","Today is fully booked with not being booked today.","Nice try. Pick a different day.","Request rejected by the Department of Absolutely Not.","You again? The answer is still tomorrow at the earliest."];
-const LEVELS=[[1,"Rush job",12],[2,"Acceptable, barely",30],[4,"Respectable",50],[7,"Thoughtful planner",75],[14,"Elite planner",92],[999,"Legendary. Who are you?",100]];
+const LEVELS=[[0,"Hall pass (excused)",6],[1,"Rush job",12],[2,"Acceptable, barely",30],[4,"Respectable",50],[7,"Thoughtful planner",75],[14,"Elite planner",92],[999,"Legendary. Who are you?",100]];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -190,7 +199,7 @@ const daysAhead=k=>{const [y,m,d]=k.split("-").map(Number);return Math.round((ne
 const level=n=>LEVELS.find(l=>n<=l[0])||LEVELS.at(-1);
 
 let st={plan:"",day:"",slot:"",sweet:new Set()};
-let db=null,me=null,owner=false,reqs=[],decs={},attempts=0,nopeI=0;
+let hallPass=false,db=null,me=null,owner=false,reqs=[],decs={},attempts=0,nopeI=0;
 
 $("todayLbl").textContent=today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
 $("num").textContent="#"+pad(Math.floor(Math.random()*900)+100);
@@ -206,7 +215,7 @@ $("sweet").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)
 const dayList=[];for(let i=0;i<29;i++){const d=new Date(today);d.setDate(d.getDate()+i);dayList.push(d)}
 $("days").innerHTML=dayList.map((d,i)=>`<button type="button" class="day${i===0?" today":""}" aria-pressed="false" data-k="${key(d)}" aria-label="${i===0?"Today (not allowed)":d.toDateString()}">${i===0?"Today":d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b>${d.toLocaleDateString(undefined,{month:"short"})}</button>`).join("");
 $("days").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)return;
-  if(b.classList.contains("today")){
+  if(b.classList.contains("today")&&!hallPass){
     $("quip").textContent=NOPES[nopeI++%NOPES.length];
     b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake");
     if(db&&!owner)db.collection("attempts").add({at:new Date().toISOString(),by:me||""}).catch(()=>{});
@@ -266,6 +275,14 @@ function card(r,acts){const s=decs[r.id]||"pending";
   ${r.rush?`<p class="meta">Rush excuse: “${esc(r.rush)}”</p>`:""}
   ${r.msg?`<p>${esc(r.msg)}</p>`:""}
   ${acts?`<div class="acts"><button data-id="${esc(r.id)}" data-s="approved">Approve</button><button data-id="${esc(r.id)}" data-s="declined">Decline</button><button data-id="${esc(r.id)}" data-s="pending">Reset</button></div>`:""}</div>`}
+function renderPass(){
+  const t=$("days").firstElementChild;t.classList.toggle("pass",hallPass);
+  t.setAttribute("aria-label",hallPass?"Today (hall pass)":"Today (not allowed)");
+  $("passBar").classList.toggle("on",hallPass);
+  $("passBtn").textContent=hallPass?"Revoke today's hall pass":"Give him a hall pass for today";
+  if(!hallPass&&st.day===key(today)){st.day="";st.slot="";t.setAttribute("aria-pressed","false");$("slots").innerHTML="";$("rush").classList.remove("on")}}
+$("passBtn").addEventListener("click",async e=>{if(!db)return;const b=e.currentTarget;b.disabled=true;
+  try{await db.collection("config").doc("hallpass").set({date:hallPass?"":key(today)})}catch(_){b.textContent="Couldn't save"}b.disabled=false});
 function renderLists(){
   renderSlots();
   if(owner){
@@ -291,6 +308,7 @@ $("ledger").addEventListener("click",async e=>{const b=e.target.closest("button[
     const fail=()=>{clearTimeout(timer);$("status").textContent="Lost connection to the Bureau. Reload to try again."};
     db.collection("requests").onSnapshot(s=>{if(!s.metadata.fromCache)ok();reqs=s.docs.map(x=>({id:x.id,...x.data()}));renderLists()},fail);
     db.collection("decisions").onSnapshot(s=>{decs={};for(const x of s.docs)decs[x.id]=x.data().status;renderLists()},fail);
+    db.collection("config").doc("hallpass").onSnapshot(s=>{hallPass=!!(s.exists&&s.data().date===key(today));renderPass()},()=>{});
     if(owner)db.collection("attempts").onSnapshot(s=>{attempts=s.size;renderLists()},fail);
   }catch(_){clearTimeout(timer);$("status").textContent="The Bureau couldn't connect right now."}
 })();
