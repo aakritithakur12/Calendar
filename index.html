@@ -95,7 +95,9 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .stat b{display:block;font:clamp(26px,5vw,34px) "Archivo Black";color:var(--redk)}
 .note{color:var(--mut);font-size:14px}
 .hide{display:none}
-@media(max-width:600px){.step,.stub{padding:18px}.ticket::before,.ticket::after{display:none}}
+.todaybox{text-align:right;max-width:24ch}
+@media(max-width:600px){.todaybox{text-align:left;max-width:none;width:100%}.stub{gap:8px;min-height:0}.stub .num{font-size:34px}.tag{font-size:13px}
+.step,.stub{padding:18px}.ticket::before,.ticket::after{display:none}}
 </style>
 </head>
 <body>
@@ -109,7 +111,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
   <div class="ticket" id="ticket">
     <div class="stub">
       <div><small>Now serving</small><div class="num" id="num">#000</div></div>
-      <div style="text-align:right"><small>Today is</small><strong id="todayLbl"></strong><small id="todayNote">(not available, obviously)</small></div>
+      <div class="todaybox"><small>Today is</small><strong id="todayLbl"></strong><small id="todayNote">(not available, obviously)</small></div>
     </div>
 
     <form id="form" novalidate>
