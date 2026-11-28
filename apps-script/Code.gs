@@ -7,14 +7,14 @@ const STATUS_COL = 13; // column M
 function setup() {
   const ss = SpreadsheetApp.getActive();
   let req = ss.getSheetByName('Requests') || ss.insertSheet('Requests');
-  req.getRange(1, 1, 1, 14).setValues([[
+  req.getRange(1, 1, 1, 15).setValues([[
     'Submitted', 'ID', 'Name', 'Plan', 'Day', 'Time', 'Days notice', 'Notice level',
-    'Sweeteners', 'Rush excuse', 'Message', 'Same-day attempts so far', 'Status', 'Emailed him'
+    'Sweeteners', 'Rush excuse', 'Message', 'Same-day attempts so far', 'Status', 'Emailed him', 'Counter-offer (your suggestion)'
   ]]).setFontWeight('bold');
   req.setFrozenRows(1);
   req.hideColumns(2);
   const rule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Pending', 'Approved', 'Declined'], true).build();
+    .requireValueInList(['Pending', 'Approved', 'Declined', 'Counter-offer'], true).build();
   req.getRange(2, STATUS_COL, 999, 1).setDataValidation(rule);
 
   let set = ss.getSheetByName('Settings') || ss.insertSheet('Settings');
@@ -51,7 +51,7 @@ function json_(o) {
 function rows_() {
   const sh = SpreadsheetApp.getActive().getSheetByName('Requests');
   const n = sh.getLastRow() - 1;
-  return n > 0 ? sh.getRange(2, 1, n, 13).getDisplayValues() : [];
+  return n > 0 ? sh.getRange(2, 1, n, 15).getDisplayValues() : [];
 }
 
 function doGet(e) {
@@ -60,13 +60,16 @@ function doGet(e) {
   const passOn = set.getRange('B1').getValue() === true;
   const passDate = String(set.getRange('B2').getDisplayValue());
   const want = new Set(String(p.ids || '').split(',').filter(String));
-  const taken = [], statuses = {};
+  const taken = [], statuses = {}, counters = {};
   rows_().forEach(r => {
     const status = (r[12] || 'Pending').toLowerCase();
-    if (status !== 'declined') taken.push(r[4] + '|' + r[5]);
-    if (want.has(r[1])) statuses[r[1]] = status;
+    if (status !== 'declined' && status !== 'counter-offer') taken.push(r[4] + '|' + r[5]);
+    if (want.has(r[1])) {
+      statuses[r[1]] = status;
+      if (status === 'counter-offer' && r[14]) counters[r[1]] = r[14];
+    }
   });
-  return json_({ taken, statuses, hallPass: passOn && passDate === (p.today || today_()) });
+  return json_({ taken, statuses, counters, hallPass: passOn && passDate === (p.today || today_()) });
 }
 
 const SITE = 'https://aakritithakur12.github.io/Calendar/';
@@ -75,24 +78,29 @@ function onStatusEdit(e) {
   const sh = e.range.getSheet();
   if (sh.getName() !== 'Requests') return;
   const first = Math.max(e.range.getRow(), 2), last = e.range.getLastRow();
-  if (e.range.getColumn() > STATUS_COL || e.range.getLastColumn() < STATUS_COL || last < first) return;
+  if (e.range.getColumn() > STATUS_COL + 2 || e.range.getLastColumn() < STATUS_COL || last < first) return;
   const to = String(SpreadsheetApp.getActive().getSheetByName('Settings').getRange('B4').getValue()).trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return;
   for (let row = first; row <= last; row++) {
-    const r = sh.getRange(row, 1, 1, 14).getDisplayValues()[0];
-    const status = r[12].toLowerCase();
-    if ((status !== 'approved' && status !== 'declined') || r[13].toLowerCase() === status) continue;
+    const r = sh.getRange(row, 1, 1, 15).getDisplayValues()[0];
+    const status = r[12].toLowerCase(), counter = r[14].trim();
+    if (!['approved', 'declined', 'counter-offer'].includes(status)) continue;
+    if (status === 'counter-offer' && !counter) continue; // wait until you've typed the suggestion
+    const marker = status === 'counter-offer' ? 'Counter-offer: ' + counter : r[12];
+    if (r[13] === marker) continue;
     const [y, m, d] = r[4].split('-').map(Number), [hh, mm] = r[5].split(':').map(Number);
     const when = Utilities.formatDate(new Date(y, m - 1, d, hh, mm), Session.getScriptTimeZone(), "EEE, MMM d 'at' h:mm a");
-    const subject = status === 'approved'
-      ? 'APPROVED: ' + r[3] + ' on ' + when
-      : 'DECLINED: ' + r[3] + ' on ' + when;
-    const body = status === 'approved'
+    const subject = status === 'approved' ? 'APPROVED: ' + r[3] + ' on ' + when
+      : status === 'declined' ? 'DECLINED: ' + r[3] + ' on ' + when
+      : 'COUNTER-OFFER: ' + r[3] + ' on ' + when;
+    const body = status === 'counter-offer'
+      ? 'The Advance Notice Bureau has reviewed your request for ' + r[3] + ' on ' + when + ' and issued a COUNTER-OFFER:\n\n    "' + counter + '"\n\nIf that works, book it through the proper channels (yes, really): ' + SITE
+      : status === 'approved'
       ? 'Good news from the Advance Notice Bureau.\n\nYour request for ' + r[3] + ' on ' + when + ' has been officially stamped APPROVED.\n\nPlease arrive on time. The Bureau is watching.\n\nNeed something else? Book it properly: ' + SITE
       : 'The Advance Notice Bureau regrets to inform you that your request for ' + r[3] + ' on ' + when + ' has been DECLINED.\n\nThis is not personal. (It might be a little personal.) Please pick another slot: ' + SITE;
     try {
       MailApp.sendEmail({ to: to, subject: subject, body: body, name: 'Advance Notice Bureau' });
-      sh.getRange(row, 14).setValue(r[12]);
+      sh.getRange(row, 14).setValue(marker);
     } catch (err) { console.log('Email to him failed: ' + err); }
   }
 }
@@ -127,7 +135,7 @@ function doPost(e) {
     }
     if (b.type === 'request') {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.day) || !/^\d{2}:\d{2}$/.test(b.slot)) return json_({ ok: false, error: 'bad' });
-      const clash = rows_().some(r => r[4] === b.day && r[5] === b.slot && (r[12] || '').toLowerCase() !== 'declined');
+      const clash = rows_().some(r => r[4] === b.day && r[5] === b.slot && !['declined', 'counter-offer'].includes((r[12] || '').toLowerCase()));
       if (clash) return json_({ ok: false, error: 'taken' });
       const sh = SpreadsheetApp.getActive().getSheetByName('Requests');
       sh.appendRow([new Date(), clip(b.id, 20), clip(b.who, 40), clip(b.plan, 60), "'" + b.day, "'" + b.slot,

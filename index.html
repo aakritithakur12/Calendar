@@ -86,7 +86,8 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .req p{margin:6px 0 0}
 .req .meta{color:var(--mut);font-size:14px}
 .pill{display:inline-block;font:700 13px "DM Sans";padding:3px 10px;border-radius:99px;white-space:nowrap;background:var(--line)}
-.pill.ok{background:var(--ok);color:#fff}.pill.no{background:var(--redk);color:#fff}
+.pill.ok{background:var(--ok);color:#fff}.pill.co{background:var(--gold);color:#18140f}
+.counter{margin-top:8px;padding:10px 12px;border-radius:10px;background:light-dark(#fff6d6,#2b2410);border:1.5px solid var(--gold)}.pill.no{background:var(--redk);color:#fff}
 .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .acts button{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px "DM Sans";cursor:pointer}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
@@ -267,11 +268,11 @@ const loadMine=()=>{try{return JSON.parse(localStorage.getItem("anb-mine")||"[]"
 const saveMine=r=>{try{localStorage.setItem("anb-mine",JSON.stringify([...loadMine(),r].slice(-20)))}catch(_){}};
 async function post(body){if(!API)return null;
   const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});return r.json()}
-const pillFor=s=>s==="approved"?'<span class="pill ok">Approved ✓</span>':s==="declined"?'<span class="pill no">Declined</span>':'<span class="pill">Awaiting stamp</span>';
-function renderMine(statuses){
+const pillFor=s=>s==="counter-offer"?'<span class="pill co">Counter-offer</span>':s==="approved"?'<span class="pill ok">Approved ✓</span>':s==="declined"?'<span class="pill no">Declined</span>':'<span class="pill">Awaiting stamp</span>';
+function renderMine(statuses,counters={}){
   const mine=loadMine().filter(r=>daysAhead(r.day)>=0).sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot));
   $("mineSec").classList.toggle("hide",!mine.length);
-  $("mine").innerHTML=mine.map(r=>`<div class="req"><div class="row"><span class="when">${esc(fmtDay(r.day))} · ${esc(fmtTime(r.slot))}</span>${pillFor(String(statuses[r.id]||"").toLowerCase())}</div><p><strong>${esc(r.plan)}</strong> <span class="meta">· ${esc(r.notice)} day${r.notice==1?"":"s"} notice</span></p></div>`).join("")}
+  $("mine").innerHTML=mine.map(r=>`<div class="req"><div class="row"><span class="when">${esc(fmtDay(r.day))} · ${esc(fmtTime(r.slot))}</span>${pillFor(String(statuses[r.id]||"").toLowerCase())}</div><p><strong>${esc(r.plan)}</strong> <span class="meta">· ${esc(r.notice)} day${r.notice==1?"":"s"} notice</span></p>${counters[r.id]?`<div class="counter"><strong>The Bureau suggests:</strong> ${esc(counters[r.id])}<br><span class="meta">Like it? Book that slot above.</span></div>`:""}</div>`).join("")}
 function renderPass(){
   const t=$("days").firstElementChild;t.classList.toggle("pass",hallPass);
   t.setAttribute("aria-label",hallPass?"Today (hall pass)":"Today (not allowed)");
@@ -286,7 +287,7 @@ async function refresh(){
     $("status").textContent="Connected. The Bureau is accepting requests.";
     const sts=d.statuses&&typeof d.statuses==="object"?d.statuses:{};
     if(ids){const keep=loadMine().filter(r=>r.id in sts);try{localStorage.setItem("anb-mine",JSON.stringify(keep))}catch(_){}}
-    renderPass();renderSlots();renderMine(sts);
+    renderPass();renderSlots();renderMine(sts,d.counters&&typeof d.counters==="object"?d.counters:{});
   }catch(_){$("status").textContent="The Bureau is slow to answer. Try again in a moment.";renderMine({})}}
 hallPass=key(today)===FREE_PASS;renderPass();
 refresh();setInterval(()=>{if(!document.hidden)refresh()},60000);
