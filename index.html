@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advance Notice Bureau</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: deadpan government office that is clearly joking; warm, teasing, never mean.
+   IDEA: a take-a-number booking counter that issues paper tickets and rubber stamps.
+   PICTURE: the booking flow itself, a ticket stub with a date strip, stamps and a notice meter.
+   COLOUR and TYPE: tomato red field, ink black, cobalt accent on white; Archivo Black + DM Sans.
+   LAYOUT: red header band, one calm column of numbered steps, ticket result, owner ledger below. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fffaf3,#141210);--ink:light-dark(#18140f,#f6efe4);--mut:light-dark(#6f665a,#a99f92);
+  --red:#ff4f2e;--redk:light-dark(#d93a1c,#ff6a4d);--blue:light-dark(#2346ff,#7d8fff);
+  --card:light-dark(#ffffff,#1f1b17);--line:light-dark(#e9dfd0,#3a332b);--ok:light-dark(#127a3c,#5fd38c);--gold:#ffc83d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Archivo Black",Impact,sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+.top{background:var(--red);color:#fff;padding:clamp(28px,5vw,56px) max(5vw,16px) 64px}
+.top h1{font-size:clamp(32px,6vw,52px)}
+.top p{max-width:60ch;margin:10px 0 0;font-size:17px}
+.wrap{max-width:760px;margin:-40px auto 0;padding:0 16px 64px}
+.ticket{background:var(--card);border-radius:18px;box-shadow:0 18px 40px -20px #0005;border:1px solid var(--line);position:relative}
+.ticket::before,.ticket::after{content:"";position:absolute;top:118px;width:28px;height:28px;border-radius:50%;background:var(--bg)}
+.ticket::before{left:-15px}.ticket::after{right:-15px}
+.stub{padding:22px 24px;border-bottom:2px dashed var(--line);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:132px}
+.stub .num{font-family:"Archivo Black";font-size:40px;color:var(--redk)}
+.stub small{display:block;color:var(--mut);font-size:13px}
+.step{padding:22px 24px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step h2{font-size:22px;margin-bottom:12px;display:flex;gap:10px;align-items:baseline}
+.step h2 span{color:var(--redk)}
+label{display:block;font-weight:600;margin:12px 0 6px}
+input[type=text],textarea{width:100%;font:16px "DM Sans",sans-serif;padding:12px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px "DM Sans";cursor:pointer}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px}
+.day{flex:none;scroll-snap-align:start;width:76px;min-height:92px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:600 13px "DM Sans";position:relative;padding:8px 4px}
+.day b{display:block;font:28px/1.1 "Archivo Black"}
+.day[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.day.today{border-style:dashed;color:var(--mut)}
+.day.today::after{content:"NOPE";position:absolute;inset:auto 2px 30px;transform:rotate(-14deg);color:var(--redk);border:2px solid var(--redk);border-radius:6px;font:12px "Archivo Black";padding:1px 0;background:var(--card)}
+.shake{animation:shake .45s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.quip{min-height:24px;margin:6px 0 0;font-weight:600;color:var(--redk)}
+.meter{margin-top:14px}
+.bar{height:14px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--gold),var(--ok));transition:width .5s}
+.verdict{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:15px}
+.verdict b{font-family:"Archivo Black";font-weight:400}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.slot{min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px "DM Sans";cursor:pointer;text-align:left;padding:8px 12px}
+.slot small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.slot[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.slot[aria-pressed=true] small{color:#dfe4ff}
+.slot:disabled{opacity:.45;cursor:not-allowed;text-decoration:line-through}
+.rush{display:none;margin-top:14px;padding:14px;border-radius:12px;background:light-dark(#fff1ec,#2b1a14);border:1.5px solid var(--red)}
+.rush.on{display:block}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:8px 0}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--blue)}
+.go{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font:20px "Archivo Black";cursor:pointer}
+.go:disabled{opacity:.4;cursor:not-allowed}
+.err{color:var(--redk);font-weight:600;min-height:22px;margin:8px 0 0}
+.done{display:none;padding:28px 24px;text-align:center}
+.done.on{display:block}
+.stamp{display:inline-block;transform:rotate(-8deg);border:4px solid var(--ok);color:var(--ok);font:28px "Archivo Black";padding:6px 16px;border-radius:10px;margin:8px 0 14px}
+@media (prefers-reduced-motion:no-preference){.done.on .stamp{animation:thunk .35s ease-out}}
+@keyframes thunk{from{transform:rotate(-8deg) scale(2.2);opacity:0}}
+.sec{margin-top:36px}
+.sec h2{font-size:26px;margin-bottom:12px}
+.req{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:10px}
+.req .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.req .when{font:18px "Archivo Black"}
+.req p{margin:6px 0 0}
+.req .meta{color:var(--mut);font-size:14px}
+.pill{display:inline-block;font:700 13px "DM Sans";padding:3px 10px;border-radius:99px;white-space:nowrap;background:var(--line)}
+.pill.ok{background:var(--ok);color:#fff}.pill.no{background:var(--redk);color:#fff}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts button{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px "DM Sans";cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font:clamp(26px,5vw,34px) "Archivo Black";color:var(--redk)}
+.note{color:var(--mut);font-size:14px}
+.hide{display:none}
+@media(max-width:600px){.step,.stub{padding:18px}.ticket::before,.ticket::after{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>The Advance Notice Bureau</h1>
+  <p>Welcome! You're trying to hang out with me, which is lovely. But this office does not process same-day requests. Take a ticket, pick a real slot, and wait for my stamp.</p>
+</header>
+
+<main class="wrap">
+  <div class="ticket" id="ticket">
+    <div class="stub">
+      <div><small>Now serving</small><div class="num" id="num">#000</div></div>
+      <div style="text-align:right"><small>Today is</small><strong id="todayLbl"></strong><small>(not available, obviously)</small></div>
+    </div>
+
+    <form id="form" novalidate>
+      <div class="step">
+        <h2><span>1</span> Who's asking?</h2>
+        <label for="who">Your name</label>
+        <input type="text" id="who" maxlength="40" placeholder="e.g. Mr. Last Minute" autocomplete="name">
+        <label>What's the plan?</label>
+        <div class="chips" id="plans"></div>
+        <label for="planOther" class="hide" id="planOtherLbl">Describe this mysterious plan</label>
+        <input type="text" id="planOther" class="hide" maxlength="60" placeholder="Be specific. Vague plans are also a red flag.">
+      </div>
+
+      <div class="step">
+        <h2><span>2</span> Pick a day</h2>
+        <div class="days" id="days" role="group" aria-label="Choose a day"></div>
+        <p class="quip" id="quip" aria-live="polite"></p>
+        <div class="meter">
+          <div class="bar"><i id="barFill"></i></div>
+          <div class="verdict"><span>Notice level: <b id="vTitle">pick a day</b></span><span id="vDays" class="note"></span></div>
+        </div>
+        <div class="rush" id="rush">
+          <strong>Rush processing fee applies.</strong> Tomorrow is technically allowed, but just barely.
+          <label class="chk"><input type="checkbox" id="rushAck"> I admit this is basically last-minute and I'm working on it.</label>
+          <label for="rushWhy">Reason for the rush (make it good)</label>
+          <input type="text" id="rushWhy" maxlength="120" placeholder="The tickets go on sale tonight, I swear">
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span>3</span> Pick a time slot</h2>
+        <div class="slots" id="slots"></div>
+        <p class="note" id="slotNote">Pick a day first.</p>
+      </div>
+
+      <div class="step">
+        <h2><span>4</span> Sweeten the deal</h2>
+        <div class="chips" id="sweet"></div>
+        <label for="msg">Anything else? (optional)</label>
+        <textarea id="msg" maxlength="300" placeholder="Where, what to wear, why you're the best..."></textarea>
+      </div>
+
+      <div class="step">
+        <button class="go" id="go" type="submit">Submit request</button>
+        <p class="err" id="err" aria-live="polite"></p>
+        <p class="note" id="status">Connecting to the Bureau...</p>
+      </div>
+    </form>
+
+    <div class="done" id="done" aria-live="polite">
+      <div class="stamp">RECEIVED</div>
+      <h2 class="big" style="font-size:30px" id="doneTitle">Request filed.</h2>
+      <p id="doneText"></p>
+      <p class="note">Your request now awaits official review. Check back here for the stamp.</p>
+      <button class="chip" id="again" type="button">Book something else</button>
+    </div>
+  </div>
+
+  <section class="sec hide" id="mineSec">
+    <h2>Your requests</h2>
+    <div id="mine"></div>
+  </section>
+
+  <section class="sec hide" id="ledgerSec">
+    <h2>The Ledger <span class="note" style="font-family:'DM Sans'">(only you see this)</span></h2>
+    <div class="stats" id="stats"></div>
+    <div id="ledger"></div>
+  </section>
+</main>
+
+<script>
+{
+const PLANS=["Coffee","Dinner","Drinks","Movie","Walk","Adventure","Something else"];
+const SWEET=["I'm paying","I'll drive","Snacks provided","I'll pick the place","I'll be on time (for real)","Nothing, I'm just charming"];
+const SLOTS=[["10:00","Brunch o'clock"],["13:00","Lunchtime"],["16:00","Afternoon"],["19:00","Dinner time"],["21:00","Night owl"]];
+const NOPES=["Same-day? In this economy?","Denied. Try planning ahead, it's free.","The Bureau is closed to spontaneity.","Today is fully booked with not being booked today.","Nice try. Pick a different day.","Request rejected by the Department of Absolutely Not.","You again? The answer is still tomorrow at the earliest."];
+const LEVELS=[[1,"Rush job",12],[2,"Acceptable, barely",30],[4,"Respectable",50],[7,"Thoughtful planner",75],[14,"Elite planner",92],[999,"Legendary. Who are you?",100]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const key=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today=new Date();today.setHours(0,0,0,0);
+const fmtDay=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})};
+const fmtTime=t=>{const [h,m]=t.split(":").map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})};
+const daysAhead=k=>{const [y,m,d]=k.split("-").map(Number);return Math.round((new Date(y,m-1,d)-today)/864e5)};
+const level=n=>LEVELS.find(l=>n<=l[0])||LEVELS.at(-1);
+
+let st={plan:"",day:"",slot:"",sweet:new Set()};
+let db=null,me=null,owner=false,reqs=[],decs={},attempts=0,nopeI=0;
+
+$("todayLbl").textContent=today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+$("num").textContent="#"+pad(Math.floor(Math.random()*900)+100);
+
+const chips=(el,list,multi)=>{el.innerHTML=list.map(p=>`<button type="button" class="chip" aria-pressed="false" data-v="${esc(p)}">${esc(p)}</button>`).join("")};
+chips($("plans"),PLANS);chips($("sweet"),SWEET);
+$("plans").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;st.plan=b.dataset.v;
+  for(const c of $("plans").children)c.setAttribute("aria-pressed",c===b);
+  const other=st.plan==="Something else";$("planOther").classList.toggle("hide",!other);$("planOtherLbl").classList.toggle("hide",!other);if(other)$("planOther").focus()});
+$("sweet").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const v=b.dataset.v;
+  st.sweet.has(v)?st.sweet.delete(v):st.sweet.add(v);b.setAttribute("aria-pressed",st.sweet.has(v))});
+
+const dayList=[];for(let i=0;i<29;i++){const d=new Date(today);d.setDate(d.getDate()+i);dayList.push(d)}
+$("days").innerHTML=dayList.map((d,i)=>`<button type="button" class="day${i===0?" today":""}" aria-pressed="false" data-k="${key(d)}" aria-label="${i===0?"Today (not allowed)":d.toDateString()}">${i===0?"Today":d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b>${d.toLocaleDateString(undefined,{month:"short"})}</button>`).join("");
+$("days").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)return;
+  if(b.classList.contains("today")){
+    $("quip").textContent=NOPES[nopeI++%NOPES.length];
+    b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake");
+    if(db&&!owner)db.collection("attempts").add({at:new Date().toISOString(),by:me||""}).catch(()=>{});
+    return}
+  st.day=b.dataset.k;st.slot="";$("quip").textContent="";
+  for(const c of $("days").children)c.setAttribute("aria-pressed",c===b);
+  renderMeter();renderSlots()});
+
+function renderMeter(){
+  const n=daysAhead(st.day),l=level(n);
+  $("barFill").style.width=l[2]+"%";$("vTitle").textContent=l[1];
+  $("vDays").textContent=n+" day"+(n===1?"":"s")+" notice";
+  $("rush").classList.toggle("on",n===1)}
+
+const taken=()=>{const s=new Set();for(const r of reqs){if((decs[r.id]||"pending")!=="declined")s.add(r.day+"|"+r.slot)}return s};
+function renderSlots(){
+  if(!st.day){$("slots").innerHTML="";return}
+  const t=taken();$("slotNote").textContent="Struck-through slots are already spoken for.";
+  $("slots").innerHTML=SLOTS.map(([v,lbl])=>{const off=t.has(st.day+"|"+v);
+    return `<button type="button" class="slot" data-v="${v}" aria-pressed="${st.slot===v}" ${off?"disabled":""}>${fmtTime(v)}<small>${off?"Taken":lbl}</small></button>`}).join("")}
+$("slots").addEventListener("click",e=>{const b=e.target.closest(".slot");if(!b||b.disabled)return;st.slot=b.dataset.v;renderSlots()});
+
+$("form").addEventListener("submit",async e=>{e.preventDefault();
+  const err=m=>{$("err").textContent=m};
+  const who=$("who").value.trim(),plan=st.plan==="Something else"?($("planOther").value.trim()||"Something else"):st.plan;
+  if(!who)return err("The Bureau requires a name. Anonymous plans are suspicious.");
+  if(!st.plan)return err("Pick a plan. 'Hanging out' is not a plan.");
+  if(!st.day)return err("Pick a day. Any day. Except today.");
+  if(!st.slot)return err("Pick a time slot. That's literally the whole point.");
+  const n=daysAhead(st.day);
+  if(n===1&&(!$("rushAck").checked||!$("rushWhy").value.trim()))return err("Rush requests need the checkbox AND a reason. Rules are rules.");
+  if(!db)return err("The Bureau's filing cabinet isn't reachable. Make sure you're signed in, then try again.");
+  if(taken().has(st.day+"|"+st.slot))return err("Someone grabbed that slot. Pick another.");
+  err("");$("go").disabled=true;$("go").textContent="Filing...";
+  const doc={who,plan,day:st.day,slot:st.slot,notice:n,sweet:[...st.sweet],msg:$("msg").value.trim(),rush:n===1?$("rushWhy").value.trim():"",by:me||"",at:new Date().toISOString()};
+  try{await db.collection("requests").add(doc);
+    $("form").classList.add("hide");$("done").classList.add("on");
+    $("doneTitle").textContent=level(n)[1]+"!";
+    $("doneText").textContent=`${plan} on ${fmtDay(st.day)} at ${fmtTime(st.slot)}, booked with ${n} day${n===1?"":"s"} notice.`;
+    try{localStorage.setItem("anb-who",who)}catch(_){}
+  }catch(x){err(x&&x.code==="invalid_argument"?"Your pass doesn't let you file requests yet. Ask for Contributor or Editor access to this page.":"The filing cabinet jammed. Try again in a moment.")}
+  $("go").disabled=false;$("go").textContent="Submit request"});
+$("again").addEventListener("click",()=>{st={plan:"",day:"",slot:"",sweet:new Set()};
+  $("form").reset();try{$("who").value=localStorage.getItem("anb-who")||""}catch(_){}
+  for(const c of document.querySelectorAll("[aria-pressed]"))c.setAttribute("aria-pressed","false");
+  $("rush").classList.remove("on");$("barFill").style.width="0";$("vTitle").textContent="pick a day";$("vDays").textContent="";
+  $("slots").innerHTML="";$("slotNote").textContent="Pick a day first.";
+  $("done").classList.remove("on");$("form").classList.remove("hide");window.scrollTo({top:0,behavior:"smooth"})});
+try{$("who").value=localStorage.getItem("anb-who")||""}catch(_){}
+
+const pillFor=s=>s==="approved"?'<span class="pill ok">Approved ✓</span>':s==="declined"?'<span class="pill no">Declined</span>':'<span class="pill">Awaiting stamp</span>';
+const upcoming=()=>[...reqs].sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot));
+function card(r,acts){const s=decs[r.id]||"pending";
+  return `<div class="req"><div class="row"><span class="when">${esc(fmtDay(r.day))} · ${esc(fmtTime(r.slot))}</span>${pillFor(s)}</div>
+  <p><strong>${esc(r.plan)}</strong> with ${esc(r.who)} <span class="meta">· ${esc(r.notice)} day${r.notice==1?"":"s"} notice (${esc(level(Number(r.notice))[1])})</span></p>
+  ${r.sweet&&r.sweet.length?`<p class="meta">Sweeteners: ${r.sweet.map(esc).join(", ")}</p>`:""}
+  ${r.rush?`<p class="meta">Rush excuse: “${esc(r.rush)}”</p>`:""}
+  ${r.msg?`<p>${esc(r.msg)}</p>`:""}
+  ${acts?`<div class="acts"><button data-id="${esc(r.id)}" data-s="approved">Approve</button><button data-id="${esc(r.id)}" data-s="declined">Decline</button><button data-id="${esc(r.id)}" data-s="pending">Reset</button></div>`:""}</div>`}
+function renderLists(){
+  renderSlots();
+  if(owner){
+    $("ledgerSec").classList.remove("hide");
+    const avg=reqs.length?(reqs.reduce((a,r)=>a+Number(r.notice||0),0)/reqs.length).toFixed(1):"–";
+    const pend=reqs.filter(r=>!decs[r.id]||decs[r.id]==="pending").length;
+    $("stats").innerHTML=[["Requests",reqs.length],["Awaiting you",pend],["Avg. notice (days)",avg],["Same-day attempts blocked",attempts]].map(([l,v])=>`<div class="stat"><b>${esc(v)}</b>${esc(l)}</div>`).join("");
+    $("ledger").innerHTML=reqs.length?upcoming().map(r=>card(r,true)).join(""):'<p class="note">No requests yet. Send the link and wait for the paperwork.</p>';
+  }else{
+    const mine=upcoming().filter(r=>me&&r.by===me);
+    $("mineSec").classList.toggle("hide",!mine.length);
+    $("mine").innerHTML=mine.map(r=>card(r,false)).join("")}}
+$("ledger").addEventListener("click",async e=>{const b=e.target.closest("button[data-id]");if(!b||!db)return;
+  b.disabled=true;try{await db.collection("decisions").doc(b.dataset.id).set({status:b.dataset.s,at:new Date().toISOString()})}catch(_){b.textContent="Couldn't save"}b.disabled=false});
+
+(async()=>{
+  const timer=setTimeout(()=>{$("status").textContent="The Bureau is slow to answer. Your request may not save until it connects."},10000);
+  try{
+    const [d,u]=await Promise.all([window.claude?.use("db"),window.claude?.use("user")]);
+    db=d||null;owner=(await u?.isOwner?.())??false;me=(await u?.id?.())||null;
+    if(!db){clearTimeout(timer);$("status").textContent="Sign in to claude.ai to file a request.";return}
+    const ok=()=>{clearTimeout(timer);$("status").textContent=owner?"You're the Bureau chief. Your ledger is below.":"Connected. The Bureau is accepting requests."};
+    const fail=()=>{clearTimeout(timer);$("status").textContent="Lost connection to the Bureau. Reload to try again."};
+    db.collection("requests").onSnapshot(s=>{if(!s.metadata.fromCache)ok();reqs=s.docs.map(x=>({id:x.id,...x.data()}));renderLists()},fail);
+    db.collection("decisions").onSnapshot(s=>{decs={};for(const x of s.docs)decs[x.id]=x.data().status;renderLists()},fail);
+    if(owner)db.collection("attempts").onSnapshot(s=>{attempts=s.size;renderLists()},fail);
+  }catch(_){clearTimeout(timer);$("status").textContent="The Bureau couldn't connect right now."}
+})();
+}
+</script>
+</body>
+</html>
