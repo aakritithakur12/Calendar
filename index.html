@@ -284,7 +284,9 @@ async function refresh(){
     const r=await fetch(API+"?today="+key(today)+"&ids="+encodeURIComponent(ids));const d=await r.json();
     taken=new Set(Array.isArray(d.taken)?d.taken.map(String):[]);hallPass=d.hallPass===true||key(today)===FREE_PASS;live=true;
     $("status").textContent="Connected. The Bureau is accepting requests.";
-    renderPass();renderSlots();renderMine(d.statuses||{});
+    const sts=d.statuses&&typeof d.statuses==="object"?d.statuses:{};
+    if(ids){const keep=loadMine().filter(r=>r.id in sts);try{localStorage.setItem("anb-mine",JSON.stringify(keep))}catch(_){}}
+    renderPass();renderSlots();renderMine(sts);
   }catch(_){$("status").textContent="The Bureau is slow to answer. Try again in a moment.";renderMine({})}}
 hallPass=key(today)===FREE_PASS;renderPass();
 refresh();setInterval(()=>{if(!document.hidden)refresh()},60000);
